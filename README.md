@@ -3,6 +3,9 @@
 
 A biometric-style authentication application built using Vanilla HTML, CSS and JavaScript. It authenticates users based on their passphrase and unique typing rhythm.
 
+#Live link:
+https://cadencelock-beta.vercel.app/
+
 ## Features
 
 - Three-attempt passphrase enrollment.
