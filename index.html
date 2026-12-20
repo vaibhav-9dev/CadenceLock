@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CadenceLock | Rhythm Authenticator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <main class="container">
+        <header>
+            <h1>CadenceLock</h1>
+            <p>Keystroke Rhythm Authentication</p>
+        </header>
+
+        <section class="card">
+            <h2>Enrollment</h2>
+            <p>Enter your passphrase three times.</p>
+
+            <input
+                type="password"
+                id="enrollInput"
+                placeholder="Enter passphrase"
+                autocomplete="off"
+            >
+
+            <button id="enrollBtn">Submit Enrollment</button>
+
+            <p id="enrollStatus" aria-live="polite"></p>
+        </section>
+
+        <section class="card">
+            <h2>Authentication</h2>
+            <p>Type your enrolled passphrase.</p>
+
+            <input
+                type="password"
+                id="verifyInput"
+                placeholder="Enter passphrase"
+                autocomplete="off"
+            >
+
+            <button id="verifyBtn">Verify Identity</button>
+
+            <p id="verifyStatus" aria-live="polite"></p>
+        </section>
+
+        <section class="card">
+            <h2>Authentication Settings</h2>
+
+            <label for="tolerance">
+                Tolerance: <output id="toleranceValue">30%</output>
+            </label>
+
+            <input
+                type="range"
+                id="tolerance"
+                min="5"
+                max="100"
+                value="30"
+            >
+        </section>
+
+        <section class="card">
+            <h2>Cadence Comparison</h2>
+            <div id="cadenceBars"></div>
+        </section>
+
+        <section class="card">
+            <h2>Attempt History</h2>
+            <div id="history"></div>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
