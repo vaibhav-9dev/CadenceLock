@@ -44,6 +44,303 @@ CadenceLock/
 ```
 
 ## How It Works
+## Algorithm Documentation
+
+### 1. Keystroke Timestamp Capture
+
+CadenceLock captures the time at which each character is typed using the browser's High Resolution Time API:
+
+```javascript
+const timestamp = performance.now();
+```
+
+Unlike `Date.now()`, `performance.now()` provides high-resolution timestamps relative to the page's time origin.
+
+Each valid character has a corresponding timestamp stored in an array.
+
+For example:
+
+```text
+Input:       C    A    D    E
+Timestamps:  100  250  430  600
+```
+
+### 2. Inter-Key Latency Calculation
+
+The application calculates the time difference between consecutive keystrokes.
+
+The formula is:
+
+\[
+\Delta t_i = t_{i+1} - t_i
+\]
+
+JavaScript implementation:
+
+```javascript
+function getIntervals(timestamps) {
+    const deltas = [];
+
+    for (let i = 1; i < timestamps.length; i++) {
+        deltas.push(timestamps[i] - timestamps[i - 1]);
+    }
+
+    return deltas;
+}
+```
+
+Example:
+
+```text
+Timestamps:       [100, 250, 430, 600]
+
+Inter-key gaps:   [150, 180, 170] ms
+```
+
+These intervals represent the user's typing rhythm.
+
+### 3. Enrollment and Profile Generation
+
+The user enters the same passphrase three consecutive times.
+
+For each attempt:
+
+1. Capture keystroke timestamps.
+2. Calculate inter-key intervals.
+3. Store the interval sequence temporarily.
+4. Verify that the passphrase matches previous enrollment attempts.
+
+After three successful attempts, the application calculates the average interval at each position.
+
+The formula is:
+
+\[
+E_i = \frac{T_{1i}+T_{2i}+T_{3i}}{3}
+\]
+
+Where:
+
+- \(E_i\) = Average expected interval.
+- \(T_{1i}\) = First attempt's interval.
+- \(T_{2i}\) = Second attempt's interval.
+- \(T_{3i}\) = Third attempt's interval.
+
+Example:
+
+| Attempt | Gap 1 | Gap 2 | Gap 3 |
+|---|---:|---:|---:|
+| 1 | 150 ms | 180 ms | 170 ms |
+| 2 | 160 ms | 190 ms | 180 ms |
+| 3 | 140 ms | 170 ms | 160 ms |
+| **Average** | **150 ms** | **180 ms** | **170 ms** |
+
+The resulting profile is:
+
+```javascript
+profile = {
+    phrase: "CADE",
+    intervals: [150, 180, 170]
+};
+```
+
+The profile is saved in browser localStorage for future authentication attempts.
+
+### 4. Input Validation and Timing Synchronization
+
+The application maintains synchronization between the input characters and their timestamps.
+
+- `event.repeat` ignores repeated keydown events.
+- Backspace removes the corresponding character and timestamp.
+- Delete removes the selected or next character and its timestamp.
+- Shift and other non-character keys are ignored.
+- Paste and drag-and-drop text insertion are blocked.
+
+This ensures that the timing array represents the current input rather than previously deleted characters.
+
+### 5. Similarity Score Calculation
+
+During authentication, the newly captured intervals are compared against the enrolled profile.
+
+For every interval, the application calculates the relative timing error.
+
+The formula is:
+
+\[
+Error_i = \frac{|E_i-A_i|}{\max(E_i,1)}
+\]
+
+Where:
+
+- \(E_i\) = Expected interval.
+- \(A_i\) = Actual interval.
+
+The individual similarity score is:
+
+\[
+S_i = \max(0,1-Error_i)\times100
+\]
+
+The final similarity percentage is the average of all individual scores:
+
+\[
+\boxed{S = \frac{1}{N}\sum_{i=1}^{N}S_i}
+\]
+
+Where \(N\) represents the number of inter-key intervals.
+
+**Example calculation:**
+
+Suppose:
+
+- Expected interval = 200 ms.
+- Actual interval = 300 ms.
+
+\[
+Error = \frac{|200-300|}{200}=0.5
+\]
+
+\[
+Score = (1-0.5)\times100
+\]
+
+\[
+\boxed{Score=50\%}
+\]
+
+Therefore, the similarity score for this interval is 50%.
+
+JavaScript implementation:
+
+```javascript
+function calculateSimilarity(expected, actual) {
+    if (
+        expected.length !== actual.length ||
+        expected.length === 0
+    ) {
+        return 0;
+    }
+
+    let totalScore = 0;
+
+    for (let i = 0; i < expected.length; i++) {
+        const difference = Math.abs(
+            expected[i] - actual[i]
+        );
+
+        const error = difference / Math.max(expected[i], 1);
+
+        const score = Math.max(
+            0,
+            1 - error
+        ) * 100;
+
+        totalScore += score;
+    }
+
+    return totalScore / expected.length;
+}
+```
+
+### 6. Tolerance-Based Authentication
+
+The tolerance slider determines how much timing variation is permitted.
+
+The minimum required similarity is:
+
+\[
+MinimumScore = 100 - Tolerance
+\]
+
+Authentication is granted when:
+
+\[
+Similarity \geq MinimumScore
+\]
+
+Example:
+
+| Tolerance | Minimum Similarity |
+|---|---:|
+| 10% | 90% |
+| 30% | 70% |
+| 50% | 50% |
+| 80% | 20% |
+
+A higher tolerance makes authentication less strict, while a lower tolerance makes it stricter.
+
+The application also checks whether the entered passphrase matches the enrolled passphrase and whether the interval counts are equal.
+
+### 7. Authentication Decision
+
+The final authentication process follows these steps:
+
+1. Check whether an enrollment profile exists.
+2. Verify the entered passphrase.
+3. Calculate actual inter-key intervals.
+4. Check whether the expected and actual interval counts match.
+5. Calculate the similarity percentage.
+6. Compare the similarity against the tolerance threshold.
+7. Display ACCESS GRANTED or ACCESS DENIED.
+
+### 8. Cadence Visualization
+
+The application displays two horizontal bars for each inter-key interval:
+
+- **Purple bar:** Expected interval from the enrolled profile.
+- **Green bar:** Actual interval from the current attempt.
+
+The bar widths are normalized against the largest interval in the comparison.
+
+This provides a visual representation of differences between the enrolled and actual typing rhythms.
+
+### 9. Attempt History
+
+After each authentication attempt, the application records:
+
+- Attempt time.
+- Authentication status.
+- Similarity percentage.
+
+Only the latest five attempts are retained in the displayed history.
+
+### Algorithm Summary
+
+```text
+USER INPUT
+    |
+    v
+Capture Keystroke Timestamps
+    |
+    v
+Calculate Inter-Key Intervals
+    |
+    v
+Three Enrollment Attempts
+    |
+    v
+Calculate Average Rhythm Profile
+    |
+    v
+Save Profile in localStorage
+    |
+    v
+New Authentication Attempt
+    |
+    v
+Compare Expected and Actual Intervals
+    |
+    v
+Calculate Similarity Percentage
+    |
+    v
+Apply Tolerance Threshold
+    |
+    v
+ACCESS GRANTED / ACCESS DENIED
+```
+
+**Note:** CadenceLock is an educational keystroke-dynamics demonstration. It uses a simple positional timing comparison algorithm rather than a production-grade biometric authentication model.
+
 
 ### 1. Enrollment Mode
 
